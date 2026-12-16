@@ -14,8 +14,23 @@ val localProps = Properties().apply {
         FileInputStream(file).use { load(it) }
     }
 }
-val cartoApiKey = localProps.getProperty("CARTO_API_KEY") ?: System.getenv("CARTO_API_KEY") ?: ""
-val apiBaseUrl = localProps.getProperty("API_BASE_URL") ?: System.getenv("API_BASE_URL") ?: "https://astu-map.vercel.app"
+// Reads a config value from local.properties first, then from environment
+// variables (used by CI/GitHub Actions), falling back to a default.
+// Blank values are treated as unset so empty CI secrets never break the build.
+fun readConfig(key: String, default: String): String =
+    (localProps.getProperty(key)?.takeIf { it.isNotBlank() }
+        ?: System.getenv(key)?.takeIf { it.isNotBlank() }
+        ?: default)
+
+val cartoApiKey = readConfig("CARTO_API_KEY", "")
+val apiBaseUrl = readConfig("API_BASE_URL", "https://astu-map.vercel.app")
+
+// Release signing configuration — values live in local.properties (git-ignored)
+// or in GitHub Actions secrets. Never commit the keystore or its password.
+val releaseKeyStorePath = readConfig("KEYSTORE_PATH", "astu-map-release.jks")
+val releaseKeyStorePassword = readConfig("KEYSTORE_PASSWORD", "")
+val releaseKeyAlias = readConfig("KEY_ALIAS", "astu-map")
+val releaseKeyPassword = readConfig("KEY_PASSWORD", "")
 
 android {
     namespace = "com.astu.map"
@@ -43,6 +58,30 @@ android {
         compose = true
         buildConfig = true
     }
+
+    signingConfigs {
+        create("release") {
+            storeFile = rootProject.file(releaseKeyStorePath)
+            storePassword = releaseKeyStorePassword
+            keyAlias = releaseKeyAlias
+            keyPassword = releaseKeyPassword
+        }
+    }
+
+    buildTypes {
+        debug {
+            isMinifyEnabled = false
+        }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
 }
 
 dependencies {
@@ -54,6 +93,9 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.activity:activity-compose:1.9.0")
+    // Explicit modern Fragment: upgrades the stale transitive 1.1.0 (pulled in by
+    // GMS) and satisfies lint's InvalidFragmentVersionForActivityResult check.
+    implementation("androidx.fragment:fragment:1.8.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.3")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.3")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.3")

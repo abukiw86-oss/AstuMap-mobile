@@ -73,5 +73,8 @@ captures/
 .externalNativeBuild
 .cxx
 *.keystore
+*.jks
+*.p12
+keystore/
 !gradle-wrapper.jar
 .kotlin
