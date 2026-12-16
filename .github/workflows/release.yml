@@ -28,6 +28,11 @@ jobs:
 
       - name: 🤖 Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # The action's default input is "tools", which Google removed from the
+          # SDK repository (causes "Failed to find package 'tools'"). Install the
+          # packages this project actually needs instead.
+          packages: "platform-tools platforms;android-34 build-tools;34.0.0"
 
       - name: 📦 Set up Gradle (with cache)
         uses: gradle/actions/setup-gradle@v4
